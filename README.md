@@ -56,20 +56,26 @@ flowchart LR
 ## Mathematical Formulation
 
 ### 1. Stochastic Arrival Process & Spillback
-Each approach $d \in \{\text{North, East, South, West}\}$ generates vehicles according to an independent homogeneous **Poisson process** with arrival rate $\lambda_d$ ($\text{veh/s}$). Inter-arrival times are sampled exactly via inverse-transform exponential draws:
+Each approach $d \in \lbrace\text{North, East, South, West}\rbrace$ generates vehicles according to an independent homogeneous **Poisson process** with arrival rate $\lambda_d$ ($\text{veh/s}$). Inter-arrival times are sampled exactly via inverse-transform exponential draws:
 
-$$\Delta t_k^{(d)} \sim \mathrm{Exp}(\lambda_d), \qquad f(\Delta t; \lambda_d) = \lambda_d e^{-\lambda_d \Delta t}$$
+$$
+\Delta t_k^{(d)} \sim \mathrm{Exp}(\lambda_d), \qquad f(\Delta t; \lambda_d) = \lambda_d e^{-\lambda_d \Delta t}
+$$
 
 A generated arrival enters the approach at $s_{\text{spawn}} = -100\text{ m}$ only if the tail vehicle on lane $d$ satisfies $s_{\text{tail}} > s_{\text{spawn}} + L + s_0$ (vehicle length $L = 4.5\text{ m}$, minimum jam gap $s_0 = 2.0\text{ m}$), naturally capturing upstream queue spillback under oversaturated demand.
 
 ### 2. Microscopic Car-Following: Intelligent Driver Model (IDM)
 Longitudinal dynamics along each approach follow the continuous-time **Intelligent Driver Model** ([Treiber, Hennecke, & Helbing, 2000](https://doi.org/10.1103/PhysRevE.62.1805)). For vehicle $\alpha$ at position $s_\alpha$ and speed $v_\alpha$, facing net bumper-to-bumper gap $s_{\text{net}} = s_{\alpha-1} - s_\alpha - L$ and approaching rate $\Delta v_\alpha = v_\alpha - v_{\alpha-1}$ relative to its leader $\alpha - 1$:
 
-$$\dot{v}_\alpha = a \left[ 1 - \left(\frac{v_\alpha}{v_0}\right)^4 - \left(\frac{s^*(v_\alpha, \Delta v_\alpha)}{s_{\text{net}}}\right)^2 \right]$$
+$$
+\dot{v}_\alpha = a \left[ 1 - \left(\frac{v_\alpha}{v_0}\right)^4 - \left(\frac{s^*(v_\alpha, \Delta v_\alpha)}{s_{\text{net}}}\right)^2 \right]
+$$
 
 where the desired dynamical gap $s^*$ combines the static jam distance $s_0$, safe time headway $v_\alpha T$, and kinematic anticipatory braking distance:
 
-$$s^*(v_\alpha, \Delta v_\alpha) = s_0 + \max\!\left(0,\; v_\alpha T + \frac{v_\alpha \, \Delta v_\alpha}{2\sqrt{a b}}\right)$$
+$$
+s^*(v_\alpha, \Delta v_\alpha) = s_0 + \max\left(0, v_\alpha T + \frac{v_\alpha \Delta v_\alpha}{2\sqrt{a b}}\right)
+$$
 
 - $v_0$: desired free-flow speed ($\text{m/s}$)
 - $T$: safe time headway / reaction time ($\text{s}$)
@@ -78,19 +84,23 @@ $$s^*(v_\alpha, \Delta v_\alpha) = s_0 + \max\!\left(0,\; v_\alpha T + \frac{v_\
 
 **Virtual Red-Light Obstacle:** When an approach signal is `RED` or `YELLOW` and $s_\alpha < s_{\text{stop}}$ ($s_{\text{stop}} = -8\text{ m}$), the stop line is modeled as a stationary virtual obstacle ($v_{\text{obs}} = 0$, $s_{\text{obs}} = s_{\text{stop}} - s_\alpha$). Each vehicle responds to $\min(s_{\text{net}}, s_{\text{obs}})$, producing smooth deceleration profiles and realistic backward-propagating shockwaves without discontinuous stopping rules. State updates use a synchronous two-pass step ($\Delta t = 100\text{ ms}$) so all vehicles evaluate accelerations against state at $t$ before integrating $(v_\alpha, s_\alpha)$ to $t + \Delta t$:
 
-$$v_\alpha(t + \Delta t) = \max\!\big(0,\; v_\alpha(t) + \dot{v}_\alpha(t)\,\Delta t\big), \qquad s_\alpha(t + \Delta t) = s_\alpha(t) + v_\alpha(t + \Delta t)\,\Delta t$$
+$$
+v_\alpha(t + \Delta t) = \max\bigl(0, v_\alpha(t) + \dot{v}_\alpha(t)\Delta t\bigr), \qquad s_\alpha(t + \Delta t) = s_\alpha(t) + v_\alpha(t + \Delta t)\Delta t
+$$
 
 ### 3. Signal Control State Machine
 Both controllers cycle through a 6-phase safety sequence with yellow and all-red clearance intervals:
 `NS_GREEN` $\to$ `NS_YELLOW` $\to$ `ALL_RED` $\to$ `EW_GREEN` $\to$ `EW_YELLOW` $\to$ `ALL_RED`.
 
 - **Fixed-Timer:** Switches out of green strictly at $t_{\text{phase}} \ge T_{\text{green}}$.
-- **Sensor-Actuated Adaptive:** Enforces bounds $T_{\min} \le t_{\text{phase}} \le T_{\max}$ and evaluates approach loop detectors covering $[s_{\text{stop}} - 30\text{ m},\, s_{\text{stop}}]$. Once $t_{\text{phase}} \ge T_{\min}$, the active green phase terminates early (*gap-out*) if the active axis has zero approaching demand while the opposing red axis has waiting vehicles.
+- **Sensor-Actuated Adaptive:** Enforces bounds $T_{\min} \le t_{\text{phase}} \le T_{\max}$ and evaluates approach loop detectors covering $[s_{\text{stop}} - 30\text{ m}, s_{\text{stop}}]$. Once $t_{\text{phase}} \ge T_{\min}$, the active green phase terminates early (*gap-out*) if the active axis has zero approaching demand while the opposing red axis has waiting vehicles.
 
 ### 4. Monte Carlo Uncertainty Quantification & Censoring
 Across $M$ rollouts ($m = 0, \dots, M-1$), the Orchestrator combines **aleatoric** Poisson arrival randomness (distinct 64-bit Mersenne Twister seeds) with **epistemic** scenario variation via multiplicative Gaussian perturbations clamped to physical bounds:
 
-$$\theta^{(m)} = \mathrm{clip}\!\Big(\theta_0 \cdot \xi^{(m)},\; \theta_{\min},\; \theta_{\max}\Big), \qquad \xi^{(m)} \sim \mathcal{N}(1, \sigma_\theta^2)$$
+$$
+\theta^{(m)} = \mathrm{clip}\Bigl(\theta_0 \cdot \xi^{(m)}, \theta_{\min}, \theta_{\max}\Bigr), \qquad \xi^{(m)} \sim \mathcal{N}(1, \sigma_\theta^2)
+$$
 
 with $\sigma_\lambda = 0.15$ (demand surge variability), $\sigma_T = 0.10$ (driver headway dispersion), and $\sigma_{v_0} = 0.08$ (free-flow speed spread).
 
