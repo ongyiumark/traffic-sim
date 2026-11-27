@@ -1,0 +1,12 @@
+node_modules/
+__pycache__/
+.venv/
+build/
+.env
+generated/
+replays/
+dist/
+.local-replays/
+.env.local
+.env.*.local
+.vscode

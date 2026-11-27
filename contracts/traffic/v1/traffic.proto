@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package traffic.v1;
+
+// Service definition for the Traffic API.
+service TrafficService {
+  rpc RunSimulation(RunSimulationRequest) returns (RunSimulationResponse);
+}
+
+enum SignalMode {
+  SIGNAL_MODE_UNSPECIFIED = 0; // Default value, should not be used
+  SIGNAL_MODE_FIXED_TIMER = 1;
+  SIGNAL_MODE_ADAPTIVE = 2;
+}
+
+enum TrafficLightState {
+  TRAFFIC_LIGHT_STATE_UNSPECIFIED = 0; // Default value, should not be used
+  TRAFFIC_LIGHT_STATE_RED = 1;
+  TRAFFIC_LIGHT_STATE_YELLOW = 2;
+  TRAFFIC_LIGHT_STATE_GREEN = 3;
+}
+
+message RunSimulationRequest {
+  uint64 random_seed = 1; // Seed for reproducibility of the simulation
+  ArrivalRates arrival_rates = 2; // Arrival rates for each direction of traffic
+  SignalMode signal_mode = 3; // Mode of traffic signal operation
+  SignalConfig signal_config = 4; // Configuration for traffic signals
+  double duration_sec = 5; // Duration of the simulation in seconds
+  double desired_speed_mps = 6; // Desired speed of vehicles in meters per second
+  double reaction_time_sec = 7; // Average reaction time of drivers in seconds
+  double max_acceleration_mps2 = 8; // Maximum acceleration of vehicles in meters per second squared
+  bool record_trajectory = 9; // Whether to record the trajectory of vehicles during the simulation
+}
+
+message RunSimulationResponse {
+  double average_wait_time_sec = 1; // Average wait time for vehicles in seconds
+  uint32 throughput = 2; // Number of vehicles that passed through the intersection
+  uint32 max_queue_length = 3; // Maximum queue length observed during the simulation
+  repeated uint32 queue_lengths = 4; // Queue lengths at different time intervals
+  repeated float vehicle_wait_times_sec = 5; // Wait times for individual vehicles
+  repeated TrajectoryFrame trajectory_frames = 6; // Recorded trajectory frames if requested
+}
+
+message ArrivalRates {
+  double northbound = 1; // Arrival rate for northbound traffic in vehicles per second
+  double eastbound = 2; // Arrival rate for eastbound traffic in vehicles per second
+  double southbound = 3; // Arrival rate for southbound traffic in vehicles per second
+  double westbound = 4; // Arrival rate for westbound traffic in vehicles per second
+}
+
+message SignalConfig {
+  double green_duration_sec = 1; // Duration of the green light in seconds
+  double yellow_duration_sec = 2; // Duration of the yellow light in seconds
+  double all_red_clearance_sec = 3; // Duration of the red light in seconds
+  double min_green_duration_sec = 4; // Minimum duration of the green light in seconds (for adaptive mode)
+  double max_green_duration_sec = 5; // Maximum duration of the green light in seconds (for adaptive mode)
+}
+
+message TrajectoryFrame {
+  uint64 timestamp_ms = 1; // Timestamp of the frame in milliseconds
+  TrafficLightState ns_light_state = 2; // State of the north-south traffic light at this timestamp
+  TrafficLightState ew_light_state = 3; // State of the east-west traffic light at this timestamp
+  repeated VehicleState vehicle_states = 4; // States of all vehicles at this timestamp
+}
+
+message VehicleState {
+  uint32 vehicle_id = 1; // Unique identifier for the vehicle
+  float position_x = 2; // X-coordinate of the vehicle's position in meters
+  float position_y = 3; // Y-coordinate of the vehicle's position in meters
+  float heading_rad = 4; // Heading of the vehicle in radians
+  float speed = 5; // Speed of the vehicle in meters per second
+  float acceleration = 6; // Acceleration of the vehicle in meters per second squared
+}

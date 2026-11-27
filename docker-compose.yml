@@ -1,0 +1,70 @@
+services:
+  firestore-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators firestore start --host-port=0.0.0.0:8081
+    ports:
+      - "8081:8081"
+
+  pubsub-emulator:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators pubsub start --project=local-dev --host-port=0.0.0.0:8085
+    ports:
+      - "8085:8085"
+    
+  pubsub-init:
+    image: curlimages/curl:latest
+    depends_on:
+      - pubsub-emulator
+      - orchestrator
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until curl -sf http://pubsub-emulator:8085 > /dev/null; do
+          echo "waiting for pubsub emulator"
+          sleep 1
+        done
+        curl -sf -X PUT http://pubsub-emulator:8085/v1/projects/local-dev/topics/simulation-jobs
+        curl -sf -X PUT http://pubsub-emulator:8085/v1/projects/local-dev/subscriptions/simulation-jobs-push \
+          -H "Content-Type: application/json" \
+          -d ' {"topic":"projects/local-dev/topics/simulation-jobs","pushConfig":{"pushEndpoint":"http://orchestrator:8080/pubsub/push"}}'
+        echo "Pub/Sub initialized!"
+    restart: "no"
+  
+  physics-engine:
+    build:
+      context: .
+      dockerfile: services/physics-engine/Dockerfile
+    
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    depends_on:
+      - physics-engine
+      - firestore-emulator
+    environment:
+      - GCP_PROJECT_ID=local-dev
+      - PHYSICS_ENGINE_URL=physics-engine:50051
+      - FIRESTORE_EMULATOR_HOST=firestore-emulator:8081
+      - LOCAL_REPLAY_DIR=/data/replays
+    volumes:
+      - ./.local-replays:/data/replays
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+    depends_on:
+      - firestore-emulator
+      - pubsub-emulator
+      - pubsub-init
+    ports:
+      - "3000:3000"
+    environment:
+      - GCP_PROJECT_ID=local-dev
+      - PUBSUB_TOPIC=simulation-jobs
+      - FIRESTORE_EMULATOR_HOST=firestore-emulator:8081
+      - PUBSUB_EMULATOR_HOST=pubsub-emulator:8085
+      - LOCAL_REPLAY_DIR=/data/replays
+    volumes:
+      - ./.local-replays:/data/replays
