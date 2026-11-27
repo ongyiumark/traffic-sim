@@ -58,7 +58,7 @@ flowchart LR
 ### 1. Stochastic Arrival Process & Spillback
 Each approach $d \in \{\text{North, East, South, West}\}$ generates vehicles according to an independent homogeneous **Poisson process** with arrival rate $\lambda_d$ ($\text{veh/s}$). Inter-arrival times are sampled exactly via inverse-transform exponential draws:
 
-$$\Delta t_k^{(d)} \sim \operatorname{Exp}(\lambda_d), \qquad f(\Delta t; \lambda_d) = \lambda_d e^{-\lambda_d \Delta t}$$
+$$\Delta t_k^{(d)} \sim \mathrm{Exp}(\lambda_d), \qquad f(\Delta t; \lambda_d) = \lambda_d e^{-\lambda_d \Delta t}$$
 
 A generated arrival enters the approach at $s_{\text{spawn}} = -100\text{ m}$ only if the tail vehicle on lane $d$ satisfies $s_{\text{tail}} > s_{\text{spawn}} + L + s_0$ (vehicle length $L = 4.5\text{ m}$, minimum jam gap $s_0 = 2.0\text{ m}$), naturally capturing upstream queue spillback under oversaturated demand.
 
@@ -90,7 +90,7 @@ Both controllers cycle through a 6-phase safety sequence with yellow and all-red
 ### 4. Monte Carlo Uncertainty Quantification & Censoring
 Across $M$ rollouts ($m = 0, \dots, M-1$), the Orchestrator combines **aleatoric** Poisson arrival randomness (distinct 64-bit Mersenne Twister seeds) with **epistemic** scenario variation via multiplicative Gaussian perturbations clamped to physical bounds:
 
-$$\theta^{(m)} = \operatorname{clip}\!\Big(\theta_0 \cdot \xi^{(m)},\; \theta_{\min},\; \theta_{\max}\Big), \qquad \xi^{(m)} \sim \mathcal{N}(1, \sigma_\theta^2)$$
+$$\theta^{(m)} = \mathrm{clip}\!\Big(\theta_0 \cdot \xi^{(m)},\; \theta_{\min},\; \theta_{\max}\Big), \qquad \xi^{(m)} \sim \mathcal{N}(1, \sigma_\theta^2)$$
 
 with $\sigma_\lambda = 0.15$ (demand surge variability), $\sigma_T = 0.10$ (driver headway dispersion), and $\sigma_{v_0} = 0.08$ (free-flow speed spread).
 
@@ -106,7 +106,7 @@ To avoid **survivorship bias** under heavy congestion (where gridlocked vehicles
 
 2. **Asynchronous Pub/Sub Push vs. Pull Workers (Scale-to-Zero)**
    - Pull subscribers require continuously running background processes (`min-instances >= 1`), incurring idle compute charges.
-   - Using **Pub/Sub Push** delivers jobs as OIDC-authenticated HTTP `POST` webhooks to FastAPI, allowing all three Cloud Run services to scale to **0 instances (\$0 idle cost)**. The worker enforces **idempotency** via Firestore status checks and distinguishes permanent validation failures (`204` ACK to prevent poison-pill retry storms) from transient downstream errors (`503` NACK for exponential backoff).
+   - Using **Pub/Sub Push** delivers jobs as OIDC-authenticated HTTP `POST` webhooks to FastAPI, allowing all three Cloud Run services to scale to **0 instances (zero idle cost)**. The worker enforces **idempotency** via Firestore status checks and distinguishes permanent validation failures (`204` ACK to prevent poison-pill retry storms) from transient downstream errors (`503` NACK for exponential backoff).
 
 3. **Storage Tiering: Firestore Summaries vs. Cloud Storage Replays**
    - A 120-second 2D trajectory replay contains ~600 frames (~1 MB of JSON), right at Firestore's hard **1 MiB document limit**.
